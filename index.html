@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#090914">
+<title>Vilson Karaokê Show</title>
+<style>
+:root{--bg:#090914;--panel:#151528;--panel2:#1c1b35;--gold:#f6c453;--pink:#ff4f91;--cyan:#58d9e8;--muted:#a5a4bd;--text:#fff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#3c205e 0%,#111126 42%,#070710 100%);color:var(--text);font-family:Inter,system-ui,Arial,sans-serif;min-height:100vh}
+header{padding:18px clamp(16px,4vw,48px);display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff16;gap:12px}
+.brand{display:flex;align-items:center;gap:12px}.logo{width:46px;height:46px;border-radius:15px;background:linear-gradient(135deg,#f7d16c,#e68b35);display:grid;place-items:center;color:#201326;font-size:25px;box-shadow:0 0 28px #f6c45355}.brand h1{font-size:clamp(17px,3vw,23px);margin:0;letter-spacing:.2px}.brand small{display:block;color:var(--muted);font-size:11px;letter-spacing:2px;text-transform:uppercase;margin-top:3px}
+.pill{border:1px solid #ffffff22;border-radius:99px;padding:8px 12px;color:#d8d5e8;font-size:12px;white-space:nowrap}
+main{max-width:1180px;margin:auto;padding:28px clamp(14px,3vw,32px) 50px}
+.hero{text-align:center;padding:18px 0 26px}.eyebrow{color:var(--gold);font-size:11px;letter-spacing:3px;font-weight:800}.hero h2{font-size:clamp(30px,6vw,58px);line-height:1.02;margin:12px 0;background:linear-gradient(90deg,#fff,#f8d47a,#ff77b2);background-clip:text;color:transparent}.hero p{color:var(--muted);margin:0}
+.layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(260px,.8fr);gap:18px;align-items:start}
+.card{background:linear-gradient(145deg,#1b1a32ee,#11111fee);border:1px solid #ffffff16;border-radius:22px;overflow:hidden;box-shadow:0 18px 55px #0005}
+.stage{min-height:420px;position:relative;display:flex;flex-direction:column;justify-content:space-between;padding:22px;background:radial-gradient(ellipse at 50% 12%,#673276 0%,#241d48 35%,#101024 76%);isolation:isolate}
+.stage:before,.stage:after{content:"";position:absolute;z-index:-1;top:-80px;width:180px;height:500px;filter:blur(35px);opacity:.38;transform:rotate(28deg);background:linear-gradient(#ff4f91,transparent)}.stage:before{left:8%}.stage:after{right:8%;background:linear-gradient(#58d9e8,transparent);transform:rotate(-28deg)}
+.stage-top{display:flex;justify-content:space-between;align-items:center}.live{color:#ff9cba;font-size:11px;font-weight:800;letter-spacing:2px}.live:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#ff4f91;margin-right:7px;box-shadow:0 0 12px #ff4f91}
+.mic{font-size:72px;text-align:center;filter:drop-shadow(0 8px 25px #f6c45366);margin:4px 0}
+.lyrics{text-align:center;max-width:760px;margin:0 auto;width:100%;padding:10px}.lyrics .previous{color:#b6a9d2;font-size:clamp(14px,2vw,18px);min-height:28px}.lyrics .current{font-weight:900;font-size:clamp(25px,4.2vw,43px);line-height:1.2;margin:13px 0;color:#fff;text-shadow:0 0 22px #ff4f91aa}.lyrics .next{color:#8f8aa9;font-size:clamp(14px,2vw,18px);min-height:28px}
+.songname{text-align:center;color:#ded9f2;font-size:13px;margin-top:12px}
+.progress{height:5px;background:#ffffff20;border-radius:9px;margin:18px 0 10px;overflow:hidden}.progress span{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--pink),var(--gold));transition:width .2s}
+.controls{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}.btn{border:0;border-radius:14px;padding:12px 17px;font-weight:800;cursor:pointer;color:#211528;background:linear-gradient(135deg,#f9d879,#e9a83e);transition:.18s}.btn:hover{transform:translateY(-2px);filter:brightness(1.08)}.btn.secondary{background:#ffffff12;border:1px solid #ffffff24;color:#fff}.btn.pink{background:linear-gradient(135deg,#ff76a9,#e83e83);color:white}.btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.side{padding:18px}.side h3{margin:0 0 14px;font-size:16px}.field{margin:12px 0}.field label{display:block;color:#c5c1d9;font-size:12px;margin-bottom:7px}.field input,.field textarea,.field select{width:100%;background:#0d0d1b;border:1px solid #ffffff22;border-radius:11px;color:#fff;padding:11px;font:inherit;outline:none}.field input:focus,.field textarea:focus{border-color:var(--gold)}.field textarea{min-height:125px;resize:vertical;line-height:1.55}.hint{font-size:11px;color:#928da9;line-height:1.5}.divider{height:1px;background:#ffffff15;margin:18px 0}
+.library{margin-top:18px;padding:18px}.library-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.library h3{margin:0}.song-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:14px}.song{background:#ffffff09;border:1px solid #ffffff12;border-radius:14px;padding:13px;display:flex;justify-content:space-between;align-items:center;gap:10px}.song strong{display:block;font-size:13px}.song small{color:var(--muted);font-size:11px}.song button{border:1px solid #ffffff25;background:#ffffff10;color:white;border-radius:10px;padding:8px 10px;cursor:pointer}
+footer{text-align:center;color:#77738f;font-size:11px;padding:22px}
+input[type=file]{font-size:12px}.volume{width:100%;accent-color:var(--gold)}
+@media(max-width:780px){.layout{grid-template-columns:1fr}.stage{min-height:390px}.pill{display:none}}
+@media(max-width:420px){header{padding:14px}.stage{padding:16px;min-height:380px}.side{padding:15px}.controls{gap:8px}.btn{padding:11px 13px}}
+</style>
+</head>
+<body>
+<header><div class="brand"><div class="logo">♫</div><div><h1>Vilson Karaokê Show</h1><small>Seu palco • Sua voz • Seu show</small></div></div><div class="pill">★ EDIÇÃO SHOW</div></header>
+<main>
+<section class="hero"><div class="eyebrow">ACENDA AS LUZES E SOLTE A VOZ</div><h2>Hoje o palco é seu!</h2><p>Escolha uma música, acompanhe a letra e faça seu próprio show.</p></section>
+<div class="layout">
+<section class="card">
+<div class="stage">
+<div class="stage-top"><span class="live">PALCO AO VIVO</span><span style="font-size:12px;color:#d9cce9">♫ VKS</span></div>
+<div><div class="mic">🎤</div><div class="lyrics"><div class="previous" id="previous">A sua próxima apresentação começa aqui</div><div class="current" id="current">Escolha sua música!</div><div class="next" id="next">Sua voz merece esse palco ✨</div></div><div class="songname" id="songName">Nenhuma música selecionada</div></div>
+<div><div class="progress"><span id="bar"></span></div><div class="controls"><button class="btn secondary" id="back">↶ 10s</button><button class="btn pink" id="play">▶ CANTAR</button><button class="btn secondary" id="forward">10s ↷</button></div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;color:#c5c0d7;font-size:11px"><span id="clock">00:00 / 00:00</span><label>🔊 <input class="volume" style="width:90px;vertical-align:middle" id="volume" type="range" min="0" max="1" step=".05" value=".8"></label></div></div>
+</div>
+<audio id="audio"></audio>
+</section>
+<aside class="card side">
+<h3>🎶 Monte sua apresentação</h3>
+<div class="field"><label for="title">Nome da música</label><input id="title" placeholder="Digite o nome da música"></div>
+<div class="field"><label for="artist">Artista</label><input id="artist" placeholder="Nome do cantor ou banda"></div>
+<div class="field"><label for="file">Adicionar áudio do seu aparelho</label><input id="file" type="file" accept="audio/*"><div class="hint">Use um arquivo de áudio que você tenha direito de reproduzir. O arquivo fica no seu aparelho durante esta sessão.</div></div>
+<div class="field"><label for="lyricsInput">Cole ou escreva a letra (uma linha por vez)</label><textarea id="lyricsInput" placeholder="Digite a primeira linha da música&#10;Digite a segunda linha&#10;Digite a terceira linha..."></textarea></div>
+<button class="btn" id="load" style="width:100%">Preparar música no palco</button>
+<div class="divider"></div>
+<h3>⏱️ Ritmo da letra</h3>
+<div class="field"><label for="pace">Tempo de cada linha: <b id="paceValue">4 segundos</b></label><input id="pace" type="range" min="2" max="12" value="4" step="1" style="width:100%;accent-color:var(--gold)"></div>
+<p class="hint">A letra avança automaticamente conforme o tempo escolhido. Você também pode pausar e ajustar a posição usando a barra de reprodução.</p>
+</aside>
+</div>
+<section class="card library"><div class="library-head"><h3>⭐ Comece por aqui</h3><span class="hint">Músicas de demonstração com letras originais</span></div><div class="song-list">
+<div class="song"><div><strong>Noite de Estrelas</strong><small>Vilson Karaokê • Pop original</small></div><button data-demo="0">Selecionar</button></div>
+<div class="song"><div><strong>Meu Lugar no Mundo</strong><small>Vilson Karaokê • Romântica original</small></div><button data-demo="1">Selecionar</button></div>
+<div class="song"><div><strong>Festa da Vida</strong><small>Vilson Karaokê • Festa original</small></div><button data-demo="2">Selecionar</button></div>
+</div></section>
+</main>
+<footer>Vilson Karaokê Show • Feito para transformar sua sala em um grande palco.</footer>
+<script>
+const $=id=>document.getElementById(id);
+const audio=$('audio');let lines=[],lineDuration=4,objectUrl=null,raf=null,usingDemo=false;
+const demos=[
+{title:'Noite de Estrelas',artist:'Vilson Karaokê',lyrics:['Quando a noite vem chegando','E as luzes vão brilhar','Eu encontro minha melodia','E começo a cantar','Cada sonho tem seu tempo','Cada voz tem seu lugar','Hoje o palco é todo nosso','Deixa a música tocar']},
+{title:'Meu Lugar no Mundo',artist:'Vilson Karaokê',lyrics:['Eu caminhei buscando um caminho','E encontrei força no coração','Cada passo escreveu minha história','Cada abraço virou canção','Vou seguindo sem medo do tempo','Com esperança no olhar','Meu lugar no mundo é onde','Eu puder amar e cantar']},
+{title:'Festa da Vida',artist:'Vilson Karaokê',lyrics:['Bate palma, vem pra roda','Hoje é dia de alegria','Chama todo mundo agora','Vamos celebrar o dia','Gira a vida, toca o som','Deixa a tristeza pra lá','Quando a gente canta junto','A festa não vai acabar']}
+];
+function showLine(){const t=audio.currentTime||0;const i=Math.min(lines.length-1,Math.floor(t/lineDuration));$('previous').textContent=i>0?lines[i-1]:'';$('current').textContent=lines.length?lines[i]:'Escolha sua música!';$('next').textContent=i<lines.length-1?lines[i+1]:'♪ Fim da apresentação';}
+function format(s){if(!isFinite(s))s=0;return Math.floor(s/60).toString().padStart(2,'0')+':'+Math.floor(s%60).toString().padStart(2,'0')}
+function update(){const d=audio.duration||0,t=audio.currentTime||0;$('bar').style.width=(d?100*t/d:0)+'%';$('clock').textContent=format(t)+' / '+format(d);if(lines.length)showLine();if(!audio.paused)raf=requestAnimationFrame(update)}
+function stopLoop(){if(raf)cancelAnimationFrame(raf);raf=null}
+function loadSong(title,artist,lyricText){lines=lyricText.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);$('songName').textContent=title+(artist?' • '+artist:'');$('title').value=title;$('artist').value=artist;$('lyricsInput').value=lyricText;audio.currentTime=0;showLine();$('play').textContent='▶ CANTAR';$('bar').style.width='0%';$('clock').textContent='00:00 / '+format(audio.duration||0)}
+$('load').addEventListener('click',()=>{const title=$('title').value.trim()||'Minha apresentação';const artist=$('artist').value.trim();const lyric=$('lyricsInput').value;if(!lyric.trim()){alert('Adicione a letra para acompanhar no palco.');return}lineDuration=Number($('pace').value);loadSong(title,artist,lyric);});
+$('file').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(f);audio.src=objectUrl;audio.load();usingDemo=false;if(!$('title').value)$('title').value=f.name.replace(/\.[^.]+$/,'');});
+$('pace').addEventListener('input',e=>{$('paceValue').textContent=e.target.value+' segundos';lineDuration=Number(e.target.value)});
+$('play').addEventListener('click',async()=>{if(!lines.length){alert('Primeiro prepare uma música e sua letra.');return}if(audio.paused){try{await audio.play();$('play').textContent='Ⅱ PAUSAR';update()}catch(e){$('play').textContent='▶ CANTAR';alert('Escolha um arquivo de áudio ou use uma faixa de demonstração com seu próprio áudio.')}}else{audio.pause();$('play').textContent='▶ CANTAR';stopLoop()}});
+audio.addEventListener('pause',()=>{stopLoop();if(audio.currentTime>0)$('play').textContent='▶ CANTAR'});
+audio.addEventListener('ended',()=>{$('play').textContent='↻ CANTAR NOVAMENTE';stopLoop();$('bar').style.width='100%';showLine()});
+audio.addEventListener('loadedmetadata',()=>{$('clock').textContent='00:00 / '+format(audio.duration)});
+$('back').addEventListener('click',()=>{audio.currentTime=Math.max(0,audio.currentTime-10);update()});
+$('forward').addEventListener('click',()=>{audio.currentTime=Math.min(audio.duration||0,audio.currentTime+10);update()});
+$('volume').addEventListener('input',e=>audio.volume=Number(e.target.value));
+document.querySelectorAll('[data-demo]').forEach(b=>b.addEventListener('click',()=>{const d=demos[Number(b.dataset.demo)];audio.pause();audio.removeAttribute('src');audio.load();usingDemo=true;loadSong(d.title,d.artist,d.lyrics.join('\n'));$('current').textContent='Adicione um áudio para cantar';$('next').textContent='A letra de demonstração já está pronta';}));
+</script>
+</body></html>
