@@ -62,6 +62,17 @@ input[type=file]{font-size:12px}.volume{width:100%;accent-color:var(--gold)}
 <div class="song"><div><strong>Meu Lugar no Mundo</strong><small>Vilson Karaokê • Romântica original</small></div><button data-demo="1">Selecionar</button></div>
 <div class="song"><div><strong>Festa da Vida</strong><small>Vilson Karaokê • Festa original</small></div><button data-demo="2">Selecionar</button></div>
 </div></section>
+
+<section class="card library" id="freeCatalog" style="margin-top:18px;padding:18px">
+ <div class="library-head"><h3>🌍 Catálogo gratuito — até 1.000 faixas</h3><span class="hint" id="catalogStatus">Fonte: Internet Archive • licenças abertas</span></div>
+ <p class="hint" style="margin:10px 0 14px">Pesquise e reproduza gravações identificadas com domínio público, CC0, CC BY ou CC BY-SA. Cada faixa mostra sua licença e a página original. O catálogo pode incluir gravações normais e instrumentais; nem todas são versões de karaokê.</p>
+ <div style="display:flex;gap:8px;flex-wrap:wrap">
+  <input id="catalogQuery" placeholder="Buscar música, artista ou estilo..." style="flex:1;min-width:190px;background:#0d0d1b;border:1px solid #ffffff22;border-radius:11px;color:#fff;padding:12px;font:inherit">
+  <button class="btn" id="catalogSearch">Buscar músicas</button>
+ </div>
+ <div class="song-list" id="catalogResults"><div class="hint">Toque em “Buscar músicas gratuitas” para consultar o catálogo.</div></div>
+ <div style="display:flex;justify-content:center;margin-top:14px"><button class="btn secondary" id="catalogMore" style="display:none">Carregar mais resultados</button></div>
+</section>
 </main>
 <footer>Vilson Karaokê Show • Feito para transformar sua sala em um grande palco.</footer>
 <script>
@@ -88,5 +99,83 @@ $('back').addEventListener('click',()=>{audio.currentTime=Math.max(0,audio.curre
 $('forward').addEventListener('click',()=>{audio.currentTime=Math.min(audio.duration||0,audio.currentTime+10);update()});
 $('volume').addEventListener('input',e=>audio.volume=Number(e.target.value));
 document.querySelectorAll('[data-demo]').forEach(b=>b.addEventListener('click',()=>{const d=demos[Number(b.dataset.demo)];audio.pause();audio.removeAttribute('src');audio.load();usingDemo=true;loadSong(d.title,d.artist,d.lyrics.join('\n'));$('current').textContent='Adicione um áudio para cantar';$('next').textContent='A letra de demonstração já está pronta';}));
+</script>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const list=$('catalogResults'),status=$('catalogStatus'),more=$('catalogMore');
+let all=[],shown=0,searchTerm='',busy=false;
+const PAGE=30,MAX=1000;
+function allowedLicense(url=''){
+ const u=String(url).toLowerCase();
+ if(u.includes('by-nc')||u.includes('by-nd')||u.includes('sampling+')||u.includes('allrightsreserved'))return false;
+ return u.includes('creativecommons.org/publicdomain/zero')||u.includes('creativecommons.org/publicdomain/mark')||/creativecommons\.org\/licenses\/by(-sa)?\//.test(u)||u.includes('publicdomain');
+}
+function escapeHtml(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function licenseName(u=''){const x=u.toLowerCase();if(x.includes('/zero/'))return 'CC0';if(x.includes('/publicdomain/'))return 'Domínio público (marcação)';if(x.includes('by-sa'))return 'CC BY-SA';if(x.includes('/by/'))return 'CC BY';return 'Licença aberta';}
+function setStatus(t){status.textContent=t;}
+function render(){
+ const batch=all.slice(shown,shown+PAGE);shown+=batch.length;
+ if(!batch.length&&shown===0){list.innerHTML='<div class="hint">Nenhuma faixa encontrada com as licenças permitidas. Tente outro termo.</div>';return;}
+ if(shown===batch.length)list.innerHTML='';
+ batch.forEach((s)=>{
+  const el=document.createElement('div');el.className='song';
+  el.innerHTML='<div style="min-width:0"><strong>'+escapeHtml(s.title||'Faixa sem título')+'</strong><small>'+escapeHtml(s.creator||'Artista não informado')+' • '+escapeHtml(licenseName(s.licenseurl))+'</small><small><a href="https://archive.org/details/'+encodeURIComponent(s.identifier)+'" target="_blank" rel="noopener" style="color:#7edce8">Ver origem e licença ↗</a></small></div><button type="button">▶ Ouvir</button>';
+  el.querySelector('button').addEventListener('click',()=>playItem(s,el.querySelector('button')));
+  list.appendChild(el);
+ });
+ more.style.display=shown<all.length?'inline-block':'none';
+}
+async function search(){
+ if(busy)return;busy=true;shown=0;all=[];list.innerHTML='<div class="hint">Consultando o catálogo de música aberta...</div>';more.style.display='none';
+ searchTerm=$('catalogQuery').value.trim();
+ try{
+  const terms=['licenseurl:http*creativecommons.org/licenses/by*','licenseurl:http*creativecommons.org/publicdomain/zero*','licenseurl:http*creativecommons.org/publicdomain/mark*'];
+  const q='mediatype:audio AND ('+terms.join(' OR ')+')'+(searchTerm?' AND ('+searchTerm.replace(/[(){}\[\]^"~*?:\\]/g,' ').trim().split(/\s+/).filter(Boolean).map(x=>'title:'+x+' OR creator:'+x).join(' AND ')+')':'');
+  const params=new URLSearchParams({q,rows:String(MAX),page:'1',output:'json','fl[]':'identifier,title,creator,licenseurl,mediatype'});
+  params.append('fl[]','date');params.append('sort[]','downloads desc');
+  const response=await fetch('https://archive.org/advancedsearch.php?'+params.toString());
+  if(!response.ok)throw new Error('O catálogo não respondeu ('+response.status+').');
+  const data=await response.json();
+  all=(data.response?.docs||[]).filter(x=>x.identifier&&allowedLicense(x.licenseurl));
+  if(searchTerm){const ql=searchTerm.toLowerCase();all=all.filter(x=>(x.title+' '+(x.creator||'')).toLowerCase().includes(ql));}
+  setStatus(all.length+' faixas compatíveis encontradas • limite de 1.000');
+  list.innerHTML='';render();
+ }catch(e){list.innerHTML='<div class="hint">Não foi possível consultar agora. Tente novamente mais tarde. '+escapeHtml(e.message)+'</div>';setStatus('Falha na consulta ao catálogo');}
+ finally{busy=false;}
+}
+async function playItem(item,button){
+ const old=button.textContent;button.disabled=true;button.textContent='Carregando...';
+ try{
+  const r=await fetch('https://archive.org/metadata/'+encodeURIComponent(item.identifier));
+  if(!r.ok)throw new Error('Não foi possível abrir a gravação.');
+  const data=await r.json();
+  const lic=data.metadata?.licenseurl||item.licenseurl||'';
+  if(!allowedLicense(lic))throw new Error('A licença desta gravação não permite esta integração.');
+  const files=(data.files||[]).filter(f=>f.name&&!f.name.startsWith('__')&&!f.name.endsWith('_meta.xml')&&!f.name.endsWith('.jpg')&&!f.name.endsWith('.png')&&!f.name.endsWith('.xml')&&!f.name.endsWith('.txt')&&!f.name.endsWith('.pdf'));
+  const playable=files.filter(f=>/mp3|mpeg layer 3|ogg vorbis|flac|wave|wav/i.test((f.format||'')+' '+f.name)).sort((a,b)=>{const rank=f=>/mp3/i.test(f.name)?0:/ogg/i.test(f.name)?1:/wav/i.test(f.name)?2:3;return rank(a)-rank(b)});
+  if(!playable.length)throw new Error('Esta gravação não oferece um arquivo de áudio compatível.');
+  const file=playable[0].name;
+  const url='https://archive.org/download/'+encodeURIComponent(item.identifier)+'/'+file.split('/').map(encodeURIComponent).join('/');
+  const audio=document.getElementById('audio');
+  audio.src=url;audio.load();
+  document.getElementById('title').value=item.title||'Faixa do Internet Archive';
+  document.getElementById('artist').value=item.creator||'Artista não informado';
+  document.getElementById('songName').textContent=(item.title||'Faixa')+' • '+(item.creator||'Internet Archive');
+  document.getElementById('lyricsInput').value='';
+  document.getElementById('previous').textContent='Gravação gratuita com licença aberta';
+  document.getElementById('current').textContent='♪ '+(item.title||'Música selecionada');
+  document.getElementById('next').innerHTML='<a href="https://archive.org/details/'+encodeURIComponent(item.identifier)+'" target="_blank" rel="noopener" style="color:#9ce8ee">Consultar origem e licença</a>';
+  document.getElementById('play').textContent='▶ CANTAR / OUVIR';
+  audio.play().catch(()=>{});
+ }catch(e){alert(e.message);}
+ finally{button.disabled=false;button.textContent=old;}
+}
+$('catalogSearch').addEventListener('click',search);
+$('catalogQuery').addEventListener('keydown',e=>{if(e.key==='Enter')search()});
+more.addEventListener('click',render);
+const start=document.createElement('button');start.className='btn';start.textContent='Buscar músicas gratuitas';start.style.margin='12px 0';start.addEventListener('click',search);$('freeCatalog').querySelector('.library-head').after(start);
+})();
 </script>
 </body></html>
