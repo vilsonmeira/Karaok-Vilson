@@ -67,7 +67,10 @@ input[type=file]{font-size:12px}.volume{width:100%;accent-color:var(--gold)}
  <div class="library-head"><h3>🌍 Catálogo gratuito — até 1.000 faixas</h3><span class="hint" id="catalogStatus">Fonte: Internet Archive • licenças abertas</span></div>
  <p class="hint" style="margin:10px 0 14px">Pesquise e reproduza gravações identificadas com domínio público, CC0, CC BY ou CC BY-SA. Cada faixa mostra sua licença e a página original. O catálogo pode incluir gravações normais e instrumentais; nem todas são versões de karaokê.</p>
  <div style="display:flex;gap:8px;flex-wrap:wrap">
-  <input id="catalogQuery" placeholder="Buscar música, artista ou estilo..." style="flex:1;min-width:190px;background:#0d0d1b;border:1px solid #ffffff22;border-radius:11px;color:#fff;padding:12px;font:inherit">
+  <select id="catalogCategory" aria-label="Categoria musical" style="flex:1;min-width:170px;background:#0d0d1b;border:1px solid #ffffff22;border-radius:11px;color:#fff;padding:12px;font:inherit">
+   <option value="">Todas as categorias</option><option value="sertanejo">Sertanejo</option><option value="gospel">Gospel</option><option value="mpb">MPB</option><option value="samba">Samba e Pagode</option><option value="forro">Forró</option><option value="rock">Rock</option><option value="pop">Pop</option><option value="romantica">Românticas</option><option value="infantil">Infantil</option><option value="instrumental">Instrumental</option>
+  </select>
+  <input id="catalogQuery" placeholder="Buscar música ou artista..." style="flex:1;min-width:190px;background:#0d0d1b;border:1px solid #ffffff22;border-radius:11px;color:#fff;padding:12px;font:inherit">
   <button class="btn" id="catalogSearch">Buscar músicas</button>
  </div>
  <div class="song-list" id="catalogResults"><div class="hint">Toque em “Buscar músicas gratuitas” para consultar o catálogo.</div></div>
@@ -107,6 +110,7 @@ const $=id=>document.getElementById(id);
 const list=$('catalogResults'),status=$('catalogStatus'),more=$('catalogMore');
 let all=[],shown=0,searchTerm='',busy=false;
 const PAGE=30,MAX=1000;
+const categoryTerms={sertanejo:['sertanejo','country brasileiro'],gospel:['gospel','christian','religious'],mpb:['mpb','brazilian popular music'],samba:['samba','pagode'],forro:['forro','forró'],rock:['rock'],pop:['pop'],romantica:['romantic','romantica','love song'],infantil:['children','kids','nursery'],instrumental:['instrumental','karaoke backing track']};
 function allowedLicense(url=''){
  const u=String(url).toLowerCase();
  if(u.includes('by-nc')||u.includes('by-nd')||u.includes('sampling+')||u.includes('allrightsreserved'))return false;
