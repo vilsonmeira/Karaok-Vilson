@@ -61,6 +61,7 @@ input[type=file]{font-size:12px}.volume{width:100%;accent-color:var(--gold)}
 <div class="song"><div><strong>Noite de Estrelas</strong><small>Vilson Karaokê • Pop original</small></div><button data-demo="0">Selecionar</button></div>
 <div class="song"><div><strong>Meu Lugar no Mundo</strong><small>Vilson Karaokê • Romântica original</small></div><button data-demo="1">Selecionar</button></div>
 <div class="song"><div><strong>Festa da Vida</strong><small>Vilson Karaokê • Festa original</small></div><button data-demo="2">Selecionar</button></div>
+<div class="song"><div><strong>Lâmpada Acesa</strong><small>Vilson Karaokê • Sertanejo romântico original</small></div><button data-demo="3">Selecionar</button></div>
 </div></section>
 
 <section class="card library" id="freeCatalog" style="margin-top:18px;padding:18px">
@@ -81,10 +82,38 @@ input[type=file]{font-size:12px}.volume{width:100%;accent-color:var(--gold)}
 <script>
 const $=id=>document.getElementById(id);
 const audio=$('audio');let lines=[],lineDuration=4,objectUrl=null,raf=null,usingDemo=false;
+
+function makeSertanejoBacking(){
+ const sr=22050,bpm=72,beat=60/bpm,bars=8,duration=bars*4*beat,n=Math.floor(sr*duration),samples=new Float32Array(n);
+ const chords=[[196,246.94,293.66],[146.83,185,220],[164.81,196,246.94],[130.81,164.81,196]];
+ function addNote(freq,start,dur,amp,decay=3){
+  const begin=Math.floor(start*sr),len=Math.min(Math.floor(dur*sr),n-begin);
+  for(let j=0;j<len;j++){const t=j/sr;const env=Math.exp(-decay*t);const v=(Math.sin(2*Math.PI*freq*t)+.32*Math.sin(2*Math.PI*freq*2*t)+.12*Math.sin(2*Math.PI*freq*3*t))*env*amp;samples[begin+j]+=v;}
+ }
+ for(let bar=0;bar<bars;bar++){
+  const chord=chords[bar%4],base=bar*4*beat;
+  for(let b=0;b<4;b++){
+   const t=base+b*beat;
+   chord.forEach((f,k)=>addNote(f,t+k*.025,.75,.105,3.8));
+   addNote(chord[0]/2,t,.48,.17,2.8);
+   if(b===0||b===2){for(let j=0;j<2200;j++){const ix=Math.floor(t*sr)+j;if(ix<n)samples[ix]+=(Math.random()*2-1)*.055*Math.exp(-j/350);}}
+   if(b===1||b===3){for(let j=0;j<2600;j++){const ix=Math.floor(t*sr)+j;if(ix<n)samples[ix]+=(Math.random()*2-1)*.035*Math.exp(-j/500);}}
+  }
+  for(let k=0;k<8;k++){const t=base+k*beat/2;addNote(chord[(k+bar)%3]*2,t,.20,.035,8);}
+ }
+ let peak=0;for(let i=0;i<n;i++)peak=Math.max(peak,Math.abs(samples[i]));
+ const dataBytes=n*2,buf=new ArrayBuffer(44+dataBytes),v=new DataView(buf);
+ const str=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i));};
+ str(0,'RIFF');v.setUint32(4,36+dataBytes,true);str(8,'WAVE');str(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,dataBytes,true);
+ for(let i=0;i<n;i++){const x=Math.max(-1,Math.min(1,samples[i]/Math.max(1,peak)*.88));v.setInt16(44+i*2,x<0?x*32768:x*32767,true);}
+ return new Blob([buf],{type:'audio/wav'});
+}
+
 const demos=[
 {title:'Noite de Estrelas',artist:'Vilson Karaokê',lyrics:['Quando a noite vem chegando','E as luzes vão brilhar','Eu encontro minha melodia','E começo a cantar','Cada sonho tem seu tempo','Cada voz tem seu lugar','Hoje o palco é todo nosso','Deixa a música tocar']},
 {title:'Meu Lugar no Mundo',artist:'Vilson Karaokê',lyrics:['Eu caminhei buscando um caminho','E encontrei força no coração','Cada passo escreveu minha história','Cada abraço virou canção','Vou seguindo sem medo do tempo','Com esperança no olhar','Meu lugar no mundo é onde','Eu puder amar e cantar']},
-{title:'Festa da Vida',artist:'Vilson Karaokê',lyrics:['Bate palma, vem pra roda','Hoje é dia de alegria','Chama todo mundo agora','Vamos celebrar o dia','Gira a vida, toca o som','Deixa a tristeza pra lá','Quando a gente canta junto','A festa não vai acabar']}
+{title:'Festa da Vida',artist:'Vilson Karaokê',lyrics:['Bate palma, vem pra roda','Hoje é dia de alegria','Chama todo mundo agora','Vamos celebrar o dia','Gira a vida, toca o som','Deixa a tristeza pra lá','Quando a gente canta junto','A festa não vai acabar']},
+{title:'Lâmpada Acesa',artist:'Vilson Karaokê',backing:true,lyrics:['A noite cai lá no terreiro','O vento sopra devagar','Naquela casa tão distante','Tem uma luz a me esperar','A estrada guarda os meus passos','E a saudade vem também','Tem uma lâmpada acesa','Mas não sei se alguém ainda vem','Já faz tempo que eu não volto','Já faz tempo que eu parti','Mas aquela luz na janela','Nunca deixou de existir','Tem uma lâmpada acesa','No cantinho do meu coração','Iluminando a tristeza','De quem vive na solidão','Tem uma lâmpada acesa','Na esperança de te encontrar','Mesmo longe, meu amor','Minha saudade não quer apagar','O café já esfriou na mesa','O relógio insiste em caminhar','E eu converso com as estrelas','Perguntando onde você está','Se amanhã bater saudade','E você quiser voltar','Deixe a porta entreaberta','Que eu prometo não demorar','Tem uma lâmpada acesa','No cantinho do meu coração','Iluminando a tristeza','De quem vive na solidão','Tem uma lâmpada acesa','Na esperança de te encontrar','Mesmo longe, meu amor','Minha saudade não quer apagar','Se um dia a luz se apagar','E ninguém mais me esperar','Vou guardar aquela lembrança','De quem me ensinou a amar','Tem uma lâmpada acesa','E ainda é por você']}
 ];
 function showLine(){const t=audio.currentTime||0;const i=Math.min(lines.length-1,Math.floor(t/lineDuration));$('previous').textContent=i>0?lines[i-1]:'';$('current').textContent=lines.length?lines[i]:'Escolha sua música!';$('next').textContent=i<lines.length-1?lines[i+1]:'♪ Fim da apresentação';}
 function format(s){if(!isFinite(s))s=0;return Math.floor(s/60).toString().padStart(2,'0')+':'+Math.floor(s%60).toString().padStart(2,'0')}
@@ -101,7 +130,7 @@ audio.addEventListener('loadedmetadata',()=>{$('clock').textContent='00:00 / '+f
 $('back').addEventListener('click',()=>{audio.currentTime=Math.max(0,audio.currentTime-10);update()});
 $('forward').addEventListener('click',()=>{audio.currentTime=Math.min(audio.duration||0,audio.currentTime+10);update()});
 $('volume').addEventListener('input',e=>audio.volume=Number(e.target.value));
-document.querySelectorAll('[data-demo]').forEach(b=>b.addEventListener('click',()=>{const d=demos[Number(b.dataset.demo)];audio.pause();audio.removeAttribute('src');audio.load();usingDemo=true;loadSong(d.title,d.artist,d.lyrics.join('\n'));$('current').textContent='Adicione um áudio para cantar';$('next').textContent='A letra de demonstração já está pronta';}));
+document.querySelectorAll('[data-demo]').forEach(b=>b.addEventListener('click',()=>{const d=demos[Number(b.dataset.demo)];audio.pause();stopLoop();if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null;}audio.loop=!!d.backing;if(d.backing){objectUrl=URL.createObjectURL(makeSertanejoBacking());audio.src=objectUrl;audio.load();}else{audio.removeAttribute('src');audio.load();}usingDemo=true;lineDuration=4;$('pace').value='4';$('paceValue').textContent='4 segundos';loadSong(d.title,d.artist,d.lyrics.join('\n'));if(d.backing){$('current').textContent='A noite cai lá no terreiro';$('next').textContent='Acompanhamento sertanejo instrumental pronto';$('play').textContent='▶ CANTAR';}else{$('current').textContent='Adicione um áudio para cantar';$('next').textContent='A letra de demonstração já está pronta';}}));
 </script>
 
 <script>
