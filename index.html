@@ -159,6 +159,7 @@ async function playItem(item,button){
   const file=playable[0].name;
   const url='https://archive.org/download/'+encodeURIComponent(item.identifier)+'/'+file.split('/').map(encodeURIComponent).join('/');
   const audio=document.getElementById('audio');
+  lines=[];
   audio.src=url;audio.load();
   document.getElementById('title').value=item.title||'Faixa do Internet Archive';
   document.getElementById('artist').value=item.creator||'Artista não informado';
