@@ -94,6 +94,38 @@ input[type=file]{font-size:12px}.volume{width:100%;accent-color:var(--gold)}
 <section class="card library" id="dominioPublico" style="margin-top:18px;padding:18px">
  <div class="library-head"><h3>🎤 Cantar e ganhar nota — domínio público</h3><span class="hint">Sem direitos autorais • melodia guia no aparelho</span></div>
  <p class="hint" style="margin:10px 0 14px">Escolha a música na lista, informe seu nome e toque em <strong>▶ Cantar</strong>: o áudio toca e a letra muda de cor palavra por palavra, igual karaokê tradicional. Com o microfone ligado, você ainda ganha nota de 0 a 100 pela afinação.</p>
+
+ <div id="queueBox" style="margin:16px 0;padding:16px;border:2px solid #ff4fa355;border-radius:16px;background:#141428">
+  <h3 style="margin:0 0 6px">🧑‍🤝‍🧑 Fila de espera do karaokê</h3>
+  <p class="hint" style="margin:0 0 12px"><strong>Regra dos 70 pontos:</strong> nota <strong>acima de 70</strong> continua cantando; nota <strong>70 ou menos</strong> passa a vez para o próximo da fila. O aplicativo anuncia quem é o próximo.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+   <input id="qName" placeholder="Nome de quem vai cantar" style="flex:1;min-width:160px;background:#0d0d1b;border:1px solid #ffffff22;border-radius:11px;color:#fff;padding:12px;font:inherit">
+   <select id="qSong" aria-label="Música da fila" style="flex:1;min-width:180px;background:#0d0d1b;border:1px solid #ffffff22;border-radius:11px;color:#fff;padding:12px;font:inherit"></select>
+   <button class="btn pink" id="qAdd" style="min-height:48px">➕ Entrar na fila</button>
+  </div>
+  <div id="qNow" style="font-size:19px;font-weight:700;margin-top:14px">🎤 Agora: ninguém cantando</div>
+  <div id="qNext" class="hint" style="margin-top:4px">⏭️ Próximo: —</div>
+  <ol id="qList" style="margin:10px 0;padding-left:24px;line-height:1.9"></ol>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+   <button class="btn pink" id="qCall" style="min-height:48px">📣 Chamar próximo</button>
+   <button class="btn secondary" id="qSkip" style="min-height:48px">⏭️ Pular vez</button>
+   <button class="btn secondary" id="qEnd" style="min-height:48px">✋ Encerrar vez</button>
+   <button class="btn secondary" id="qClear" style="min-height:48px">🗑️ Limpar fila</button>
+  </div>
+  <div id="qDecision" style="display:none;margin-top:14px;padding:14px;border-radius:12px;background:#1d1d38">
+   <div id="qDecisionText" style="font-size:18px;font-weight:700;margin-bottom:10px"></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn pink" id="qContinue" style="min-height:48px">🎤 Continuar cantando</button>
+    <button class="btn" id="qPass" style="min-height:48px">⏭️ Passar a vez</button>
+   </div>
+   <p class="hint">Para continuar com outra música: escolha a música no campo acima ou na lista e toque em Continuar cantando.</p>
+  </div>
+ </div>
+ <div id="qAnnounce" role="alert" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(5,5,18,.92);color:#fff;text-align:center;padding:12vh 20px;cursor:pointer">
+  <div style="font-size:clamp(22px,5vw,34px)">📣 Atenção!</div>
+  <div id="qAnnounceText" style="font-size:clamp(30px,8vw,58px);font-weight:800;line-height:1.25;margin-top:18px"></div>
+  <div class="hint" style="margin-top:24px">Toque na tela para fechar o anúncio</div>
+ </div>
  <div class="field"><label for="singerName">Nome do cantor</label><input id="singerName" placeholder="Ex.: Vilson" style="width:100%;background:#0d0d1b;border:1px solid #ffffff22;border-radius:11px;color:#fff;padding:12px;font:inherit"></div>
  <input id="pdSearch" type="search" placeholder="🔎 Buscar música na lista...">
  <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0" id="pdCats"><button class="btn pink" data-cat="Todas" style="min-height:44px">Todas</button><button class="btn secondary" data-cat="Infantis" style="min-height:44px">🧒 Infantis</button><button class="btn secondary" data-cat="Clássicos" style="min-height:44px">🎼 Clássicos</button></div>
@@ -148,13 +180,102 @@ const PD=[
 const NAMES=["Dó","Dó#","Ré","Ré#","Mi","Fá","Fá#","Sol","Sol#","Lá","Lá#","Si"];
 let sel=0,pdCat='Todas',ctx=null,curSpb=0.6,timer=null,micStream=null,analyser=null,playing=false,samples=[],startAt=0,song=null,totalBeats=0;
 const $id=i=>document.getElementById(i);
+
+// ===== Fila de espera + regra dos 70 pontos =====
+let queue=[],currentSinger=null,awaitingChoice=false;
+function queueDecision(score){return score>70?'continua':'passa';}
+window.__karaokeQueueDecision=queueDecision;
+function escQ(x){return String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function saveQueue(){try{localStorage.setItem('karaokeFila',JSON.stringify({queue:queue,current:currentSinger}));}catch(e){}}
+function loadQueue(){try{const d=JSON.parse(localStorage.getItem('karaokeFila')||'{}');
+ queue=Array.isArray(d.queue)?d.queue.filter(x=>x&&x.name&&PD[x.songIdx]):[];
+ currentSinger=(d.current&&d.current.name&&PD[d.current.songIdx])?d.current:null;}catch(e){queue=[];currentSinger=null;}}
+function renderQueue(){
+ $id('qNow').textContent=currentSinger?('🎤 Agora cantando: '+currentSinger.name+' — '+PD[currentSinger.songIdx].t):'🎤 Agora: ninguém cantando';
+ $id('qNext').textContent=queue.length?('⏭️ Próximo: '+queue[0].name+' — '+PD[queue[0].songIdx].t):'⏭️ Próximo: —';
+ $id('qList').innerHTML=queue.length?queue.map((x,i)=>'<li><strong>'+escQ(x.name)+'</strong> — '+escQ(PD[x.songIdx].t)+' <button class="btn secondary" data-qremove="'+i+'" style="min-height:36px;padding:4px 12px;margin-left:8px">Remover</button></li>').join(''):'<li class="hint">Fila vazia. Adicione a primeira pessoa acima.</li>';
+ document.querySelectorAll('[data-qremove]').forEach(b=>b.onclick=()=>{queue.splice(+b.dataset.qremove,1);saveQueue();renderQueue();});
+}
+function announce(text){
+ const box=$id('qAnnounce');$id('qAnnounceText').textContent=text;box.style.display='block';
+ clearTimeout(announce._t);announce._t=setTimeout(()=>box.style.display='none',7000);
+ try{if('speechSynthesis' in window){speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);u.lang='pt-BR';u.rate=.95;
+  const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.toLowerCase().startsWith('pt'));
+  if(v)u.voice=v;speechSynthesis.speak(u);}}catch(e){}
+}
+function loadCurrent(announceIt){
+ if(!currentSinger){renderQueue();return;}
+ $id('singerName').value=currentSinger.name;
+ localStorage.setItem('karaokeCantor',currentSinger.name);
+ selectSong(currentSinger.songIdx);renderQueue();
+ if(announceIt)announce('Agora é a vez de '+currentSinger.name+'! Música: '+PD[currentSinger.songIdx].t+'. Prepare-se e toque em Cantar com microfone!');
+}
+function callNext(prefix){
+ awaitingChoice=false;$id('qDecision').style.display='none';
+ if(!queue.length){currentSinger=null;saveQueue();renderQueue();
+  announce((prefix?prefix+' ':'')+'A fila terminou. Obrigado a todos que cantaram!');return;}
+ currentSinger=queue.shift();saveQueue();loadCurrent(false);
+ announce((prefix?prefix+' ':'')+'Próximo a cantar: '+currentSinger.name+'! Música: '+PD[currentSinger.songIdx].t+'. Prepare-se e toque em Cantar com microfone!');
+}
+function queueAfterFinish(score){
+ if(!currentSinger)return;
+ const name=currentSinger.name;
+ if(score===null||score===undefined){
+  awaitingChoice=true;
+  $id('qDecisionText').textContent='🎤 '+name+' terminou sem nota (sem microfone). Continua ou passa a vez?';
+  $id('qDecision').style.display='block';renderQueue();
+  announce(name+' terminou de cantar. Sem nota, a decisão é na tela: continua ou passa a vez?');
+  return;
+ }
+ if(queueDecision(score)==='continua'){
+  awaitingChoice=true;
+  $id('qSong').value=String(currentSinger.songIdx);
+  $id('qDecisionText').textContent='🌟 '+name+' fez '+score+' pontos, acima de 70, e continua! Escolha a próxima música e toque em Continuar cantando.';
+  $id('qDecision').style.display='block';saveQueue();renderQueue();
+  announce('Parabéns, '+name+'! Nota '+score+', acima de 70. Você continua cantando! Escolha a próxima música.');
+ }else{
+  const nextName=queue.length?queue[0].name:null;
+  currentSinger=null;saveQueue();
+  callNext(name+' fez '+score+' pontos, 70 ou menos, e passa a vez.'+(nextName?'':''));
+ }
+}
+function initQueue(){
+ $id('qSong').innerHTML=PD.map((x,i)=>'<option value="'+i+'">'+escQ(x.t)+' ('+escQ(x.cat)+')</option>').join('');
+ loadQueue();renderQueue();
+ $id('qAnnounce').onclick=()=>{$id('qAnnounce').style.display='none';};
+ $id('qAdd').onclick=()=>{
+  const name=($id('qName').value||$id('singerName').value||'').trim();
+  if(!name){alert('Digite o nome de quem vai cantar.');$id('qName').focus();return;}
+  const songIdx=+$id('qSong').value;
+  queue.push({name:name,songIdx:songIdx});saveQueue();renderQueue();
+  $id('qName').value='';
+  announce(name+' entrou na fila, na posição '+(queue.length+(currentSinger?1:0))+', com a música '+PD[songIdx].t+'.');
+ };
+ $id('qCall').onclick=()=>{stop();callNext(currentSinger?'Encerrando a vez de '+currentSinger.name+'.':'');};
+ $id('qSkip').onclick=()=>{if(!currentSinger){callNext('');return;}
+  stop();const skipped=currentSinger;queue.push(skipped);currentSinger=null;saveQueue();
+  callNext(skipped.name+' pulou a vez e foi para o fim da fila.');};
+ $id('qEnd').onclick=()=>{if(!currentSinger){callNext('');return;}
+  stop();const ended=currentSinger.name;currentSinger=null;saveQueue();
+  callNext(ended+' encerrou a vez.');};
+ $id('qClear').onclick=()=>{if(!confirm('Limpar toda a fila de espera?'))return;
+  queue=[];currentSinger=null;awaitingChoice=false;$id('qDecision').style.display='none';
+  saveQueue();renderQueue();announce('Fila de espera limpa.');};
+ $id('qContinue').onclick=()=>{if(!currentSinger)return;
+  currentSinger.songIdx=+$id('qSong').value;awaitingChoice=false;
+  $id('qDecision').style.display='none';saveQueue();loadCurrent(true);};
+ $id('qPass').onclick=()=>{if(!currentSinger)return;
+  const name=currentSinger.name;currentSinger=null;saveQueue();
+  callNext(name+' passou a vez.');};
+}
 function records(){try{return JSON.parse(localStorage.getItem('karaokeRecordes')||'{}')}catch(e){return{}}}
 function showRecord(){const name=($id('singerName').value||'Cantor').trim();const r=records()[name+'|'+PD[sel].t];$id('pdRecord').textContent=r?('🏆 Recorde de '+name+' nesta música: '+r+' pontos'):'';}
 function renderList(){const q=($id('pdSearch').value||'').toLowerCase();
  const items=PD.map((s,i)=>({s,i})).filter(x=>(pdCat==='Todas'||x.s.cat===pdCat)&&x.s.t.toLowerCase().includes(q));
  $id('pdList').innerHTML=items.length?items.map(x=>'<div class="song'+(x.i===sel?' sel':'')+'" data-pd="'+x.i+'"><div><strong>'+(x.i===sel?'▶ ':'🎵 ')+x.s.t+'</strong><small>'+x.s.cat+' • Domínio público • áudio + letra colorida • nota pela voz</small></div><button data-pd="'+x.i+'">'+(x.i===sel?'Selecionada':'Escolher')+'</button></div>').join(''):'<div class="hint">Nenhuma música encontrada.</div>';
  document.querySelectorAll('[data-pd]').forEach(b=>b.onclick=()=>selectSong(+b.dataset.pd));}
-function selectSong(i){stop();sel=i;song=PD[sel];renderList();
+function selectSong(i){stop();sel=i;song=PD[sel];if(currentSinger&&awaitingChoice){currentSinger.songIdx=i;$id('qSong').value=String(i);saveQueue();renderQueue();}renderList();
  $id('pdStage').style.display='block';$id('pdTitle').textContent='🎵 '+song.t;
  buildLyrics();$id('pdResult').textContent='';$id('pdBar').style.width='0%';
  $id('pdNote').textContent='Toque em Cantar: a letra muda de cor no tempo da música.';
@@ -240,14 +361,14 @@ async function start(withMic){
  },50);
 }
 function finish(withMic){const hadMic=!!analyser;stop();
- if(withMic&&hadMic){if(samples.length<5){$id('pdResult').textContent='Não consegui ouvir sua voz. Tente num lugar silencioso, perto do microfone.';return;}
+ if(withMic&&hadMic){if(samples.length<5){$id('pdResult').textContent='Não consegui ouvir sua voz. Tente num lugar silencioso, perto do microfone.';queueAfterFinish(null);return;}
   const score=Math.round(samples.reduce((a,b)=>a+b,0)/samples.length);
   const label=score>=90?'🌟 Estrela do karaokê!':score>=75?'🎉 Ótimo!':score>=55?'👏 Bom! Continue praticando':'💪 Precisa treinar — você consegue!';
   $id('pdResult').textContent='Sua nota: '+score+' / 100 — '+label;
   const name=($id('singerName').value||'Cantor').trim();const r=records();const k=name+'|'+song.t;
   if(!r[k]||score>r[k]){r[k]=score;localStorage.setItem('karaokeRecordes',JSON.stringify(r));}
-  showRecord();}
- else $id('pdResult').textContent='🎉 Fim da música! Para ganhar nota, cante com o microfone ligado.';
+  showRecord();queueAfterFinish(score);}
+ else{$id('pdResult').textContent='🎉 Fim da música! Para ganhar nota, cante com o microfone ligado.';queueAfterFinish(null);}
  $id('pdNote').textContent='';}
 function stop(){playing=false;if(timer)clearInterval(timer);timer=null;
  if(micStream){micStream.getTracks().forEach(t=>t.stop());micStream=null;}analyser=null;
@@ -264,7 +385,7 @@ $id('pdSearch').oninput=renderList;
 $id('singerName').value=localStorage.getItem('karaokeCantor')||'';
 $id('singerName').onchange=e=>{localStorage.setItem('karaokeCantor',e.target.value.trim());showRecord();};
 document.querySelectorAll('#pdCats [data-cat]').forEach(b=>b.onclick=()=>{pdCat=b.dataset.cat;document.querySelectorAll('#pdCats [data-cat]').forEach(x=>{x.className='btn '+(x===b?'pink':'secondary');x.style.minHeight='44px'});renderList();});
-renderList();selectSong(0);$id('pdStage').style.display='block';
+initQueue();renderList();if(currentSinger){loadCurrent(false);}else{selectSong(0);}$id('pdStage').style.display='block';renderQueue();
 })();
 </script>
 </main>
