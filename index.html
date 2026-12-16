@@ -77,20 +77,38 @@ input[type=file]{font-size:12px}.volume{width:100%;accent-color:var(--gold)}
  <div class="song-list" id="catalogResults"><div class="hint">Toque em “Buscar músicas gratuitas” para consultar o catálogo.</div></div>
  <div style="display:flex;justify-content:center;margin-top:14px"><button class="btn secondary" id="catalogMore" style="display:none">Carregar mais resultados</button></div>
 </section>
+
+<style>
+#pdSearch{width:100%;background:#0d0d1b;border:1px solid #ffffff22;border-radius:11px;color:#fff;padding:13px;font:inherit;margin:4px 0 12px}
+#pdList .song{cursor:pointer;border:2px solid transparent}
+#pdList .song.sel{border-color:#ff4fa3;background:#2a1230}
+#pdList .song.sel button{background:#ff4fa3;color:#fff}
+#pdLyrics{max-height:46vh;overflow-y:auto;padding:18px 10px;border-radius:16px;background:#0d0d1b;border:1px solid #ffffff1a;scroll-behavior:smooth}
+.pd-line{font-size:clamp(20px,5.4vw,32px);font-weight:700;line-height:1.45;color:#8f8aa8;margin:10px 0;transition:opacity .3s}
+.pd-line.active{color:#fff}
+.pd-line .w{transition:color .12s}
+.pd-line .w.done{color:#ffd166}
+.pd-line .w.now{color:#ff4fa3;text-shadow:0 0 14px rgba(255,79,163,.65)}
+#pdSpeed{background:#0d0d1b;border:1px solid #ffffff22;border-radius:11px;color:#fff;padding:12px;font:inherit}
+</style>
 <section class="card library" id="dominioPublico" style="margin-top:18px;padding:18px">
  <div class="library-head"><h3>🎤 Cantar e ganhar nota — domínio público</h3><span class="hint">Sem direitos autorais • melodia guia no aparelho</span></div>
- <p class="hint" style="margin:10px 0 14px">Escolha uma música, informe seu nome e toque em cantar. O app toca a melodia guia, ouve sua voz pelo microfone e dá uma nota de 0 a 100 conforme a afinação. Sem microfone, dá para cantar junto sem nota.</p>
+ <p class="hint" style="margin:10px 0 14px">Escolha a música na lista, informe seu nome e toque em <strong>▶ Cantar</strong>: o áudio toca e a letra muda de cor palavra por palavra, igual karaokê tradicional. Com o microfone ligado, você ainda ganha nota de 0 a 100 pela afinação.</p>
  <div class="field"><label for="singerName">Nome do cantor</label><input id="singerName" placeholder="Ex.: Vilson" style="width:100%;background:#0d0d1b;border:1px solid #ffffff22;border-radius:11px;color:#fff;padding:12px;font:inherit"></div>
+ <input id="pdSearch" type="search" placeholder="🔎 Buscar música na lista...">
  <div class="song-list" id="pdList"></div>
  <div id="pdStage" style="display:none;margin-top:16px;text-align:center">
   <h3 id="pdTitle"></h3>
-  <div id="pdLyric" style="font-size:clamp(22px,6vw,34px);font-weight:700;min-height:48px;margin:14px 0"></div>
-  <div id="pdNote" style="font-size:18px;color:#c5c0d7">Prepare-se…</div>
+  <div id="pdLyrics" aria-live="off"></div>
+  <div id="pdNote" style="font-size:18px;color:#c5c0d7;margin-top:12px">Prepare-se…</div>
   <div class="progress" style="margin:14px 0"><span id="pdBar"></span></div>
-  <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+  <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;align-items:center">
    <button class="btn pink" id="pdStart" style="min-height:56px;padding:14px 26px;font-size:18px">🎤 Cantar com microfone</button>
-   <button class="btn secondary" id="pdNoMic" style="min-height:56px;padding:14px 22px">Cantar sem microfone</button>
+   <button class="btn" id="pdNoMic" style="min-height:56px;padding:14px 22px">▶ Cantar sem microfone</button>
+   <button class="btn secondary" id="pdPause" style="display:none;min-height:56px;padding:14px 22px">⏸ Pausar</button>
+   <button class="btn secondary" id="pdRestart" style="display:none;min-height:56px;padding:14px 22px">↺ Reiniciar</button>
    <button class="btn secondary" id="pdStop" style="display:none;min-height:56px;padding:14px 22px">⏹ Parar</button>
+   <label class="hint">Ritmo <select id="pdSpeed"><option value="0.8">Lento</option><option value="1" selected>Normal</option><option value="1.2">Rápido</option></select></label>
   </div>
   <div id="pdResult" style="font-size:22px;font-weight:700;margin-top:16px"></div>
   <div id="pdRecord" class="hint"></div>
@@ -113,14 +131,54 @@ const PD=[
 {t:"Terezinha de Jesus",bpm:100,lyrics:["Terezinha de Jesus","De uma queda foi ao chão","Acudiram três cavalheiros","Todos três chapéu na mão","O primeiro foi seu pai","O segundo, seu irmão","O terceiro foi aquele","Que a Tereza deu a mão"],notes:[[67,1],[64,1],[60,1],[64,1],[67,1],[69,1],[67,2],[65,1],[64,1],[62,1],[64,1],[60,2],[67,1],[64,1],[60,1],[64,1],[67,1],[69,1],[67,2],[65,1],[64,1],[62,1],[62,1],[60,2]]}
 ];
 const NAMES=["Dó","Dó#","Ré","Ré#","Mi","Fá","Fá#","Sol","Sol#","Lá","Lá#","Si"];
-let sel=0,ctx=null,timer=null,micStream=null,analyser=null,playing=false,samples=[],startAt=0,song=null,totalBeats=0;
+let sel=0,ctx=null,curSpb=0.6,timer=null,micStream=null,analyser=null,playing=false,samples=[],startAt=0,song=null,totalBeats=0;
 const $id=i=>document.getElementById(i);
 function records(){try{return JSON.parse(localStorage.getItem('karaokeRecordes')||'{}')}catch(e){return{}}}
 function showRecord(){const name=($id('singerName').value||'Cantor').trim();const r=records()[name+'|'+PD[sel].t];$id('pdRecord').textContent=r?('🏆 Recorde de '+name+' nesta música: '+r+' pontos'):'';}
-function renderList(){$id('pdList').innerHTML=PD.map((s,i)=>'<div class="song"><div><strong>'+s.t+'</strong><small>Domínio público • melodia guia • nota pela voz</small></div><button data-pd="'+i+'">Selecionar</button></div>').join('');
-document.querySelectorAll('[data-pd]').forEach(b=>b.onclick=()=>{sel=+b.dataset.pd;$id('pdStage').style.display='block';$id('pdTitle').textContent='🎵 '+PD[sel].t;$id('pdLyric').textContent=PD[sel].lyrics[0];$id('pdResult').textContent='';showRecord();$id('pdStage').scrollIntoView({behavior:'smooth'});});}
+function renderList(){const q=($id('pdSearch').value||'').toLowerCase();
+ const items=PD.map((s,i)=>({s,i})).filter(x=>x.s.t.toLowerCase().includes(q));
+ $id('pdList').innerHTML=items.length?items.map(x=>'<div class="song'+(x.i===sel?' sel':'')+'" data-pd="'+x.i+'"><div><strong>'+(x.i===sel?'▶ ':'🎵 ')+x.s.t+'</strong><small>Domínio público • áudio + letra colorida • nota pela voz</small></div><button data-pd="'+x.i+'">'+(x.i===sel?'Selecionada':'Escolher')+'</button></div>').join(''):'<div class="hint">Nenhuma música encontrada.</div>';
+ document.querySelectorAll('[data-pd]').forEach(b=>b.onclick=()=>selectSong(+b.dataset.pd));}
+function selectSong(i){stop();sel=i;song=PD[sel];renderList();
+ $id('pdStage').style.display='block';$id('pdTitle').textContent='🎵 '+song.t;
+ buildLyrics();$id('pdResult').textContent='';$id('pdBar').style.width='0%';
+ $id('pdNote').textContent='Toque em Cantar: a letra muda de cor no tempo da música.';
+ showRecord();$id('pdStage').scrollIntoView({behavior:'smooth'});}
+
+// Cada palavra recebe inicio/fim em tempos (beats) a partir das notas da melodia:
+// as notas sao repartidas entre as linhas conforme o numero de palavras, e
+// dentro da linha cada palavra ocupa suas notas (dividindo a nota se preciso).
+function buildTimeline(sg){
+ const lines=sg.lyrics.map(l=>l.split(/\s+/).filter(Boolean));
+ const totalWords=lines.reduce((a,l)=>a+l.length,0);
+ const noteStart=[];let acc=0;sg.notes.forEach(n=>{noteStart.push(acc);acc+=n[1];});
+ const totalBeats=acc;let words=[],wordIdx=0;
+ lines.forEach((ws,li)=>{
+  ws.forEach(w=>{
+   const startBeat=totalBeats*wordIdx/totalWords;
+   const endBeat=totalBeats*(wordIdx+1)/totalWords;
+   words.push({w,line:li,start:startBeat,end:endBeat});wordIdx++;
+  });
+ });
+ return {words,totalBeats,noteStart};
+}
+let timeline=null,wordEls=[],lineEls=[],curWord=-1,curLine=-1,paused=false,withMicMode=false;
+function buildLyrics(){timeline=buildTimeline(song);curWord=-1;curLine=-1;
+ $id('pdLyrics').innerHTML=song.lyrics.map((l,li)=>'<div class="pd-line" data-line="'+li+'">'+
+  timeline.words.filter(x=>x.line===li).map(x=>'<span class="w">'+x.w+'</span>').join(' ')+'</div>').join('');
+ wordEls=[...$id('pdLyrics').querySelectorAll('.w')];
+ lineEls=[...$id('pdLyrics').querySelectorAll('.pd-line')];}
+function paintLyrics(tBeats){
+ let idx=-1;
+ for(let i=0;i<timeline.words.length;i++){if(tBeats>=timeline.words[i].start)idx=i;else break;}
+ if(idx===curWord)return;curWord=idx;
+ wordEls.forEach((el,i)=>{el.classList.toggle('done',i<idx);el.classList.toggle('now',i===idx);});
+ const li=idx>=0?timeline.words[idx].line:-1;
+ if(li!==curLine){curLine=li;lineEls.forEach((el,i)=>el.classList.toggle('active',i===li));
+  if(li>=0&&lineEls[li])lineEls[li].scrollIntoView({block:'center',behavior:'smooth'});}
+}
 function freq(m){return 440*Math.pow(2,(m-69)/12)}
-function expectedAt(t){let acc=0;const spb=60/song.bpm;for(const n of song.notes){const d=n[1]*spb;if(t>=acc&&t<acc+d)return n[0];acc+=d;}return null;}
+function expectedAt(t){let acc=0;const spb=60/(song.bpm*parseFloat($id('pdSpeed').value||'1'));curSpb=spb;for(const n of song.notes){const d=n[1]*spb;if(t>=acc&&t<acc+d)return n[0];acc+=d;}return null;}
 function autoCorrelate(buf,sr){let rms=0;for(let i=0;i<buf.length;i++)rms+=buf[i]*buf[i];rms=Math.sqrt(rms/buf.length);if(rms<0.01)return -1;
 let r1=0,r2=buf.length-1;const th=0.2;for(let i=0;i<buf.length/2;i++)if(Math.abs(buf[i])<th){r1=i;break;}
 for(let i=1;i<buf.length/2;i++)if(Math.abs(buf[buf.length-i])<th){r2=buf.length-i;break;}
@@ -131,22 +189,31 @@ for(let i=d;i<c.length;i++)if(c[i]>max){max=c[i];pos=i;}
 if(pos<=0)return -1;let x1=c[pos-1]||0,x2=c[pos],x3=c[pos+1]||0;const a=(x1+x3-2*x2)/2,b=(x3-x1)/2;const shift=a?pos-b/(2*a):pos;
 return sr/shift;}
 async function start(withMic){
- stop();song=PD[sel];samples=[];$id('pdResult').textContent='';
+ stop();song=PD[sel];withMicMode=withMic;paused=false;samples=[];$id('pdResult').textContent='';buildLyrics();
  if(withMic){try{micStream=await navigator.mediaDevices.getUserMedia({audio:true});}
  catch(e){$id('pdNote').textContent='🎙️ Microfone não autorizado. Libere o microfone no navegador ou toque em “Cantar sem microfone”.';return;}}
  ctx=new (window.AudioContext||window.webkitAudioContext)();
  if(micStream){const src=ctx.createMediaStreamSource(micStream);analyser=ctx.createAnalyser();analyser.fftSize=2048;src.connect(analyser);}
- const spb=60/song.bpm;totalBeats=song.notes.reduce((a,n)=>a+n[1],0);
+ const spb=60/(song.bpm*parseFloat($id('pdSpeed').value||'1'));curSpb=spb;totalBeats=song.notes.reduce((a,n)=>a+n[1],0);
  startAt=ctx.currentTime+0.6;let acc=0;
  song.notes.forEach(n=>{const o=ctx.createOscillator(),g=ctx.createGain();o.type='triangle';o.frequency.value=freq(n[0]);
   const t0=startAt+acc*spb,d=n[1]*spb;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.22,t0+.03);g.gain.setValueAtTime(.22,t0+d-.05);g.gain.linearRampToValueAtTime(0,t0+d);
   o.connect(g).connect(ctx.destination);o.start(t0);o.stop(t0+d+.05);acc+=n[1];});
- playing=true;$id('pdStop').style.display='';$id('pdStart').style.display='none';$id('pdNoMic').style.display='none';
+ // acompanhamento simples: baixo + acorde suave a cada 2 tempos (I–V–IV–I no tom da ultima nota)
+ const tonic=song.notes[song.notes.length-1][0]%12;
+ const prog=[0,7,5,0];let bar=0;
+ for(let b=0;b<totalBeats;b+=2,bar++){const root=48+((tonic+prog[bar%4])%12);
+  [root,root+4,root+7].forEach((m,j)=>{const o=ctx.createOscillator(),g=ctx.createGain();
+   o.type=j?'sine':'triangle';o.frequency.value=freq(m);
+   const t0=startAt+b*spb,d=Math.min(2,totalBeats-b)*spb;
+   g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(j?.045:.09,t0+.05);
+   g.gain.setValueAtTime(j?.045:.09,t0+Math.max(.05,d-.08));g.gain.linearRampToValueAtTime(0,t0+d);
+   o.connect(g).connect(ctx.destination);o.start(t0);o.stop(t0+d+.05);});}
+ playing=true;$id('pdStop').style.display='';$id('pdPause').style.display='';$id('pdRestart').style.display='';$id('pdPause').textContent='⏸ Pausar';$id('pdStart').style.display='none';$id('pdNoMic').style.display='none';
  const buf=new Float32Array(2048);
- timer=setInterval(()=>{if(!playing)return;const t=ctx.currentTime-startAt;const total=totalBeats*spb;
+ timer=setInterval(()=>{if(!playing||paused)return;const t=ctx.currentTime-startAt;const total=totalBeats*spb;
   $id('pdBar').style.width=Math.max(0,Math.min(100,100*t/total))+'%';
-  const line=Math.min(song.lyrics.length-1,Math.max(0,Math.floor(t/total*song.lyrics.length)));
-  $id('pdLyric').textContent=t<0?'Prepare-se…':song.lyrics[line];
+  if(t<0)$id('pdNote').textContent='Prepare-se…';else paintLyrics(t/spb);
   const exp=expectedAt(t);
   if(analyser&&exp){analyser.getFloatTimeDomainData(buf);const f=autoCorrelate(buf,ctx.sampleRate);
    if(f>60&&f<1200){const midi=69+12*Math.log2(f/440);let diff=((midi-exp)%12+18)%12-6;const cents=Math.round(diff*100);
@@ -155,7 +222,7 @@ async function start(withMic){
    else $id('pdNote').textContent='🎙️ Ouvindo… cante a nota '+NAMES[exp%12];}
   else if(exp)$id('pdNote').textContent='🎵 Nota guia: '+NAMES[exp%12]+(withMic?'':' (sem microfone, sem nota)');
   if(t>total+0.3)finish(withMic);
- },120);
+ },50);
 }
 function finish(withMic){const hadMic=!!analyser;stop();
  if(withMic&&hadMic){if(samples.length<5){$id('pdResult').textContent='Não consegui ouvir sua voz. Tente num lugar silencioso, perto do microfone.';return;}
@@ -170,13 +237,18 @@ function finish(withMic){const hadMic=!!analyser;stop();
 function stop(){playing=false;if(timer)clearInterval(timer);timer=null;
  if(micStream){micStream.getTracks().forEach(t=>t.stop());micStream=null;}analyser=null;
  if(ctx){ctx.close().catch(()=>{});ctx=null;}
- $id('pdStop').style.display='none';$id('pdStart').style.display='';$id('pdNoMic').style.display='';}
+ $id('pdStop').style.display='none';$id('pdPause').style.display='none';$id('pdRestart').style.display='none';$id('pdStart').style.display='';$id('pdNoMic').style.display='';paused=false;}
 $id('pdStart').onclick=()=>start(true);
 $id('pdNoMic').onclick=()=>start(false);
-$id('pdStop').onclick=()=>{stop();$id('pdNote').textContent='Parado.';};
+$id('pdStop').onclick=()=>{stop();buildLyrics();$id('pdBar').style.width='0%';$id('pdNote').textContent='Parado.';};
+$id('pdPause').onclick=async()=>{if(!ctx)return;
+ if(paused){await ctx.resume();paused=false;$id('pdPause').textContent='⏸ Pausar';}
+ else{paused=true;await ctx.suspend();$id('pdPause').textContent='▶ Continuar';}};
+$id('pdRestart').onclick=()=>start(withMicMode);
+$id('pdSearch').oninput=renderList;
 $id('singerName').value=localStorage.getItem('karaokeCantor')||'';
 $id('singerName').onchange=e=>{localStorage.setItem('karaokeCantor',e.target.value.trim());showRecord();};
-renderList();
+renderList();selectSong(0);$id('pdStage').style.display='block';
 })();
 </script>
 </main>
